@@ -422,6 +422,9 @@ function App(){
   const [eff,setEff]=useState(I.eff||"");
   const [startStr,setStartStr]=useState(I.startStr);
   const [man,setMan]=useState(!!I.man);
+  const [pqFab,setPqFab]=useState("");
+  const [pqOpen,setPqOpen]=useState(false),[pqO,setPqO]=useState(""),[pqC,setPqC]=useState(""),[pqNo,setPqNo]=useState(""),[pqLen,setPqLen]=useState(""),[pqErr,setPqErr]=useState(""),[pqTick,setPqTick]=useState(0);
+  const pqData=()=>{try{return window.parent.schedData()||[]}catch(e){return []}};
   useEffect(()=>{if(man)return;const t=setInterval(()=>setStartStr(toInput(new Date())),20000);return()=>clearInterval(t)},[man]);
   const [cur,setCur]=useState("");
   const [rd,setRd]=useState(()=>mmdd(new Date()));
@@ -680,7 +683,36 @@ function App(){
       h("div",{className:"res"},h("span",null,"剩餘運轉時間"),h("b",null,hrs===null?"–":fmtN(hrs)+" 小時")),
       h("div",{className:"res"},h("span",null,"預計完工日期時間"),h("b",null,fin?"已完工　"+fmtFull(new Date(fin)).slice(0,16):finish)),
       h("button",{className:"wide",style:fin?{}:{fontWeight:700},onClick:toggleFin},fin?"取消完工":"完工"),
-      h("button",{className:"wide",onClick:()=>{try{window.parent.openSw(mid)}catch(e){setErr("請到主頁面「領紗紀錄」使用換布號")}}},"換布號（同一盤頭）")),
+      h("button",{className:"wide",onClick:()=>{try{window.parent.openSw(mid)}catch(e){setErr("請到主頁面「領紗紀錄」使用換布號")}}},"換布號（同一盤頭）"),
+      h("button",{className:"wide",onClick:()=>{setPqOpen(o=>!o);setPqErr("")}},"排程（預排此機台的下一張）"+(pqOpen?" ▲":" ▼")),
+      pqOpen&&(()=>{
+        const D=pqData(),fins=loadLog().filter(x=>x.type==="fin"&&!x.x&&x.m===mid).map(x=>nk(x.no));
+        const sched=[];D.forEach(o=>o.coils.forEach(c=>{if(c.ok&&c.m===mid&&fins.indexOf(nk(c.no))<0&&nk(c.no)!==nk(cno))sched.push({oid:o.id,fab:o.no,c:c})}));
+        const od=D.find(o=>o.id===pqO);
+        const okAdd=()=>{
+          if(!pqO){setPqErr("請選擇布號，或選「＋手動輸入布號」");return}
+          const man=pqO==="__manual";
+          if(!man&&!pqC){setPqErr("請選擇盤頭，或選「＋新增盤頭」");return}
+          const r=(man||pqC==="__new")?window.parent.schedAdd(pqO,null,pqNo,pqLen,mid,pqFab):window.parent.schedAdd(pqO,pqC,"","",mid);
+          if(r){setPqErr(r);return}
+          setPqErr("");setPqC("");setPqNo("");setPqLen("");setPqFab("");setPqTick(x=>x+1)};
+        return h("div",{style:{marginTop:8,borderTop:"1px dashed var(--line)",paddingTop:8}},
+          h("div",{style:{fontWeight:700,color:"var(--ac)"}},"已排程（機台 "+mid+"）"),
+          sched.length?sched.map(x=>h("div",{key:x.oid+x.c.u,style:{display:"flex",alignItems:"center",gap:8,margin:"4px 0"}},
+            h("span",{style:{flex:1}},x.fab+" ／ 盤頭 "+(x.c.no||"—")+"（"+(x.c.l||"—")+" 碼）"),
+            h("button",{className:"danger",style:{height:36,padding:"0 12px"},onClick:()=>{window.parent.schedCancel(x.oid,x.c.u);setPqTick(t=>t+1)}},"取消"))):h("div",{className:"note"},"目前沒有後續排程。"),
+          h("label",null,"布號"),
+          h("select",{value:pqO,onChange:e=>{setPqO(e.target.value);setPqC("")}},h("option",{value:""},"— 選擇布號 —"),D.map(o=>h("option",{key:o.id,value:o.id},o.no)),h("option",{value:"__manual"},"＋手動輸入布號")),
+          pqO==="__manual"&&h("div",null,h("label",null,"布號"),txIn(pqFab,v=>setPqFab(v.toUpperCase()))),
+          od&&h("label",null,"盤頭"),
+          od&&h("select",{value:pqC,onChange:e=>setPqC(e.target.value)},h("option",{value:""},"— 選擇盤頭 —"),
+            od.coils.filter(c=>fins.indexOf(nk(c.no))<0).map(c=>h("option",{key:c.u,value:c.u},(c.no||"（未填盤頭號）")+"（"+(c.l||"—")+" 碼）"+(c.ok&&c.m?" 已排 "+c.m:""))),
+            h("option",{value:"__new"},"＋新增盤頭")),
+          (pqC==="__new"||pqO==="__manual")&&h("div",null,h("label",null,"新盤頭號"),txIn(pqNo,v=>setPqNo(v.toUpperCase())),h("label",null,"盤頭長 (碼)（可留空）"),numIn(pqLen,setPqLen)),
+          pqErr&&h("div",{className:"note",style:{color:"var(--wn)"}},pqErr),
+          h("button",{className:"wide",style:{fontWeight:700},onClick:okAdd},"加入排程"),
+          h("div",{className:"note"},"加入後會在第一、二大區顯示為「已排定」；手動輸入的布號會先建立託工單，之後到第一大區補齊資料。"))
+      })()),
     h("div",{className:"card"},
       h("button",{className:"tog",onClick:()=>setNtOpen(o=>!o)},h("span",null,"04｜備註"),h("span",null,ntOpen?"▲":"▼")),
       ntOpen&&h("div",{style:{marginTop:8}},
@@ -1271,6 +1303,27 @@ function mmark(id){const m=st.mach[id];return hasData(m)?(m.sig===sigOf(m)?' ●
 const hasData=m=>!!(m.no.trim()||m.len||m.start||num(m.backMade)>0||m.yarns.some(y=>y.n.trim()||y.b.trim()||y.wy)||m.pulls.some(p=>p.q)||m.mades.some(x=>x.q)||m.stocks.some(x=>x.q));
 function renderChips(){
   $('chips').innerHTML='<label>機台<select id="machSel">'+machOpts(st.sel,true)+'</select></label>';
+}
+/* 第三大區「排程」：供計算機（iframe）呼叫 */
+function schedData(){return st.orders.filter(o=>(o.no||'').trim()).map(o=>({id:o.id,no:o.no,coils:o.coils.map(c=>({u:c.u,no:c.no||'',l:c.l||'',m:c.m||'',ok:!!c.ok}))}))}
+function schedAdd(oid,u,no,len,mid,fab){
+  let o=st.orders.find(x=>x.id===oid);
+  if(oid==='__manual'){                         // 手動輸入布號：沒有這張託工單就先建立（之後可到第一大區補齊資料）
+    const f=String(fab||'').trim().toUpperCase();if(!f)return '請輸入布號';
+    o=st.orders.find(x=>norm(x.no||'')===norm(f));
+    if(!o){o=subB();o.id='o'+Date.now();o.no=f;o.t=Date.now();st.orders.push(o)}
+  }
+  if(!o)return '找不到這張託工單';
+  let c;
+  if(u){c=o.coils.find(x=>x.u===u);if(!c)return '找不到這個盤頭'}
+  else{if(!String(no||'').trim()&&!(num(len)>0))return '請輸入盤頭號';c={u:uid(),d:today(),no:String(no||'').trim().toUpperCase(),l:num(len)>0?String(num(len)):'',m:'',ok:false,pre:''};o.coils.push(c)}
+  c.m=mid;c.ok=true;save();
+  try{renderSub()}catch(e){}try{renderOrders()}catch(e){}try{renderMach()}catch(e){}
+  return '';
+}
+function schedCancel(oid,u){
+  const o=st.orders.find(x=>x.id===oid),c=o&&o.coils.find(x=>x.u===u);if(!c)return;
+  c.ok=false;save();try{renderSub()}catch(e){}try{renderOrders()}catch(e){}try{renderMach()}catch(e){}
 }
 function scheduledFor(id){
   const L=[];
