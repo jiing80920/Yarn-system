@@ -178,8 +178,8 @@ html{-webkit-text-size-adjust:100%}
 <div class="brand"><h1>用紗量管理</h1><button id="syncBtn" class="syncb" type="button">☁ 未連線</button></div>
 <div class="tabs">
 <button class="on" data-tab="0" type="button">託工設定</button>
-<button data-tab="1" type="button">領紗紀錄</button>
-<button data-tab="2" type="button">生產計算</button>
+<button data-tab="1" type="button">機台紀錄</button>
+<button data-tab="2" type="button">生產記錄</button>
 <button data-tab="3" type="button">統整表格</button>
 </div>
 <button id="warnBadge" class="warnb hide" type="button" data-act="goWarn"></button>
@@ -187,8 +187,8 @@ html{-webkit-text-size-adjust:100%}
 
 <main>
 <div class="pg" id="pg0">
+<div class="card"><div class="card-h" id="ordHd" style="cursor:pointer"><b>01｜託工單匯整 <span id="ordArr">▼</span></b><input id="oq" placeholder="搜尋布號" style="max-width:200px;margin:0;display:none"></div><div id="oWrap" style="display:none"><div style="overflow-x:auto" id="oBody"></div></div></div>
 <div id="subList"></div>
-<div class="card"><div class="card-h" id="ordHd" style="cursor:pointer"><b>02｜託工單匯整 <span id="ordArr">▼</span></b><input id="oq" placeholder="搜尋布號" style="max-width:200px;margin:0;display:none"></div><div id="oWrap" style="display:none"><div style="overflow-x:auto" id="oBody"></div></div></div>
 </div>
 <div class="pg hide" id="pg1"><div class="chips" id="chips"></div><div id="panel"></div></div>
 <div class="pg hide" id="pgCalc"><iframe id="calcFrame" title="生產完工計算機"></iframe></div>
@@ -492,7 +492,8 @@ function App(){
     askP("確定「"+mid+"」機台已完工？",()=>{const f=new Date().toISOString();
       logAdd({type:"fin",m:mid,no:cno,fab:cm?cm.fab:"",len:cm?cm.len:beam,qty:done,total:total,at:Date.now(),fa:f,rc:recs.map(r=>({d:mmdd(new Date(r.time)),q:r.qty}))});setFin(f);
       const nx=nextCoil();
-      if(nx)setTimeout(()=>askP("「"+mid+"」已完工並存檔。\n是否開啟此機台的下一張託工單？\n布號 "+(nx.fab||"—")+"／盤頭 "+nx.no+"（"+(nx.len||"—")+" 碼）\n確定後開始新單的生產紀錄。",()=>startNext(nx)),60)})};
+      if(nx)setTimeout(()=>askP("「"+mid+"」已完工並存檔。\n是否開啟此機台的下一張託工單？\n布號 "+(nx.fab||"—")+"／盤頭 "+nx.no+"（"+(nx.len||"—")+" 碼）\n確定後開始新單的生產紀錄。",()=>startNext(nx)),60);
+      else setTimeout(()=>askP("「"+mid+"」已完工並存檔。\n這台機台尚未排定下一組，是否現在排程？\n（可手動新增，或選取已建立、尚未排機台的託工單）",()=>{setPqOpen(true);setPqErr("");setTimeout(()=>{try{const el=document.getElementById("pqBox");if(el)el.scrollIntoView({block:"center"})}catch(e){}},80)}),60)})};
   const askP=(msg,fn)=>{try{if(window.parent&&window.parent!==window&&typeof window.parent.ask==="function"){window.parent.ask(msg,fn);return}}catch(e){}if(window.confirm(msg))fn()};
   const nextCoil=()=>{const fins=loadLog().filter(x=>x.type==="fin"&&!x.x&&x.m===mid).map(x=>nk(x.no)),L=[];
     (ysState().orders||[]).forEach(o=>(o.coils||[]).forEach(c=>{if(c&&c.ok&&c.m===mid&&nk(c.no)&&nk(c.no)!==nk(cno)&&fins.indexOf(nk(c.no))<0)L.push({no:c.no,fab:o.no||"",len:c.l,key:o.id+"|"+c.u})}));return L[0]||null};
@@ -683,12 +684,13 @@ function App(){
       h("div",{className:"res"},h("span",null,"剩餘運轉時間"),h("b",null,hrs===null?"–":fmtN(hrs)+" 小時")),
       h("div",{className:"res"},h("span",null,"預計完工日期時間"),h("b",null,fin?"已完工　"+fmtFull(new Date(fin)).slice(0,16):finish)),
       h("button",{className:"wide",style:fin?{}:{fontWeight:700},onClick:toggleFin},fin?"取消完工":"完工"),
-      h("button",{className:"wide",onClick:()=>{try{window.parent.openSw(mid)}catch(e){setErr("請到主頁面「領紗紀錄」使用換布號")}}},"換布號（同一盤頭）"),
+      h("button",{className:"wide",onClick:()=>{try{window.parent.openSw(mid)}catch(e){setErr("請到主頁面「機台紀錄」使用換布號")}}},"換布號（同一盤頭）"),
       h("button",{className:"wide",onClick:()=>{setPqOpen(o=>!o);setPqErr("")}},"排程（預排此機台的下一張）"+(pqOpen?" ▲":" ▼")),
       pqOpen&&(()=>{
         const D=pqData(),fins=loadLog().filter(x=>x.type==="fin"&&!x.x&&x.m===mid).map(x=>nk(x.no));
         const sched=[];D.forEach(o=>o.coils.forEach(c=>{if(c.ok&&c.m===mid&&fins.indexOf(nk(c.no))<0&&nk(c.no)!==nk(cno))sched.push({oid:o.id,fab:o.no,c:c})}));
         const od=D.find(o=>o.id===pqO);
+        const unsch=[];D.forEach(o=>o.coils.forEach(c=>{if(!c.m&&fins.indexOf(nk(c.no))<0)unsch.push({oid:o.id,fab:o.no,c:c})}));
         const okAdd=()=>{
           if(!pqO){setPqErr("請選擇布號，或選「＋手動輸入布號」");return}
           const man=pqO==="__manual";
@@ -696,11 +698,14 @@ function App(){
           const r=(man||pqC==="__new")?window.parent.schedAdd(pqO,null,pqNo,pqLen,mid,pqFab):window.parent.schedAdd(pqO,pqC,"","",mid);
           if(r){setPqErr(r);return}
           setPqErr("");setPqC("");setPqNo("");setPqLen("");setPqFab("");setPqTick(x=>x+1)};
-        return h("div",{style:{marginTop:8,borderTop:"1px dashed var(--line)",paddingTop:8}},
+        return h("div",{id:"pqBox",style:{marginTop:8,borderTop:"1px dashed var(--line)",paddingTop:8}},
           h("div",{style:{fontWeight:700,color:"var(--ac)"}},"已排程（機台 "+mid+"）"),
           sched.length?sched.map(x=>h("div",{key:x.oid+x.c.u,style:{display:"flex",alignItems:"center",gap:8,margin:"4px 0"}},
             h("span",{style:{flex:1}},x.fab+" ／ 盤頭 "+(x.c.no||"—")+"（"+(x.c.l||"—")+" 碼）"),
             h("button",{className:"danger",style:{height:36,padding:"0 12px"},onClick:()=>{window.parent.schedCancel(x.oid,x.c.u);setPqTick(t=>t+1)}},"取消"))):h("div",{className:"note"},"目前沒有後續排程。"),
+          unsch.length>0&&h("div",null,h("label",null,"已建託工單、尚未排機台的盤頭"),
+            h("select",{value:"",onChange:e=>{const v=e.target.value;if(!v)return;const x=unsch.find(y=>y.oid+"|"+y.c.u===v);if(x){setPqO(x.oid);setPqC(x.c.u)}}},
+              h("option",{value:""},"— 點選帶入 —"),unsch.map(x=>h("option",{key:x.oid+x.c.u,value:x.oid+"|"+x.c.u},x.fab+" ／ 盤頭 "+(x.c.no||"—")+"（"+(x.c.l||"—")+" 碼）")))),
           h("label",null,"布號"),
           h("select",{value:pqO,onChange:e=>{setPqO(e.target.value);setPqC("")}},h("option",{value:""},"— 選擇布號 —"),D.map(o=>h("option",{key:o.id,value:o.id},o.no)),h("option",{value:"__manual"},"＋手動輸入布號")),
           pqO==="__manual"&&h("div",null,h("label",null,"布號"),txIn(pqFab,v=>setPqFab(v.toUpperCase()))),
@@ -806,7 +811,7 @@ const subB=()=>({id:null,no:'',qty:'',shr:'',yarns:[yarnB()],coils:[],cdraft:coi
 const madeB=()=>({d:today(),q:''});
 const draftB=()=>({d:today(),n:'',b:'',q:''});
 const stockB=(n,b)=>({d:today(),n:n||'',b:b||'',q:''});
-const machB=()=>({no:'',coilNo:'',src:'',len:'',shr:'',pre:'',rpm:'',pit:'',start:'',yarns:[yarnB()],pulls:[],mades:[],draft:draftB(),pdraft:draftB(),bdraft:draftB(),backMade:'',stocks:[],sdraft:draftB(),runs:[],sig:'',savedAt:0});
+const machB=()=>({no:'',coilNo:'',src:'',len:'',shr:'',pre:'',rpm:'',pit:'',start:'',yarns:[yarnB()],pulls:[],mades:[],draft:draftB(),pdraft:draftB(),bdraft:draftB(),yov:[],backMade:'',stocks:[],sdraft:draftB(),runs:[],sig:'',savedAt:0});
 let st={cur:subB(),orders:[],mach:{},sel:'1-1'};
 
 function load(){
@@ -824,7 +829,7 @@ function load(){
     delete o.wy;
     if(!Array.isArray(o.coils))o.coils=[];
     o.coils=o.coils.filter(c=>c&&(num(c.l)>0||(c.no&&String(c.no).trim())||c.m));
-    o.coils.forEach(c=>{if(c.m===undefined)c.m='';if(c.ok===undefined)c.ok=false;if(c.no===undefined)c.no='';if(c.pre===undefined)c.pre='';if(!c.u)c.u=uid()});
+    o.coils.forEach(c=>{if(c.m===undefined)c.m='';if(c.ok===undefined)c.ok=false;if(c.no===undefined)c.no='';if(c.pre===undefined)c.pre='';if(c.dual===undefined)c.dual=false;if(!c.u)c.u=uid()});
     if(!o.cdraft)o.cdraft=coilDraftB();
   };
   fixO(st.cur);st.orders.forEach(fixO);
@@ -838,7 +843,7 @@ function load(){
     m.runs.forEach(r=>{if(!Array.isArray(r.mades))r.mades=[];if(!Array.isArray(r.yarns))r.yarns=[]});
     m.mades=m.mades.filter(x=>x&&num(x.q)>0);
     m.mades.forEach(x=>{x.n='';x.b=''});
-    if(!m.draft)m.draft=draftB();if(!m.pdraft)m.pdraft=draftB();if(!m.sdraft)m.sdraft=draftB();if(!m.bdraft)m.bdraft=draftB();if(m.backMade===undefined)m.backMade='';
+    if(!m.draft)m.draft=draftB();if(!m.pdraft)m.pdraft=draftB();if(!m.sdraft)m.sdraft=draftB();if(!m.bdraft)m.bdraft=draftB();if(m.backMade===undefined)m.backMade='';if(!Array.isArray(m.yov))m.yov=[];
     [m.draft,m.pdraft,m.sdraft,m.bdraft].forEach(x=>{if(x.n===undefined)x.n='';if(x.b===undefined)x.b=''});
     if(m.pre===undefined)m.pre='';
     if(m.sig===undefined)m.sig='';if(m.savedAt===undefined)m.savedAt=0;
@@ -967,9 +972,14 @@ function effYarns(m){
     st.orders.filter(o=>norm(o.no||'')===k).forEach(o=>(o.yarns||[]).forEach(y=>{
       if(!(y.n||'').trim()&&!(y.b||'').trim())return;
       const kx=kk(y.n||'',y.b||'');if(!mp.has(kx))mp.set(kx,{n:y.n||'',b:y.b||'',wy:y.wy})}));
-    if(mp.size)return [...mp.values()];
+    if(mp.size)return yovApply(m,[...mp.values()]);
   }
-  return m.yarns;
+  return yovApply(m,m.yarns);
+}
+/* 已用紗量(C) 區可改品代／批號：以 m.yov 覆蓋（k=原本的品代|批號），「重新抓取」會清除 */
+function yovApply(m,list){
+  const ov=m.yov||[];if(!ov.length)return list;
+  return list.map(y=>{const k=kk(y.n||'',y.b||''),o=ov.find(x=>x.k===k);return o?{n:o.n,b:o.b,wy:y.wy,_k:k}:y});
 }
 function mcalc(m,noRuns){
   const EY=effYarns(m);
@@ -977,7 +987,7 @@ function mcalc(m,noRuns){
   const qty=len!==null?Math.round(len*(1-(shr||0)/100)):null;
   const rq=qty!==null?Math.max(0,qty-machPre(m)):null;           // 尚需生產 (碼)：用紗量依此計算
   const made=sum(m.mades.map(x=>num(x.q)||0));
-  const bm=num(m.backMade)||0;                    // 回溯：前面盤頭已織碼數
+  const bm=0;                    // 回溯：前面盤頭已織碼數
   const map=new Map();
   const get=(n,b)=>{const k=kk(n,b);let e=map.get(k);if(!e){e={n:n.trim(),b:b.trim(),need:0,needT:0,pull:0,used:0,usedC:0,stock:0,rm:0,cur:false};map.set(k,e)}return e};
   const totQ=sum(st.orders.filter(o=>norm(o.no||'')===norm(m.no||'')&&norm(m.no||'')).map(o=>num(o.qty)||0));   // 總託工數量（同布號託工單）
@@ -1085,24 +1095,18 @@ function madeList(list,id){
 }
 function groupList(list,id,act,qLabel){
   if(!list.length)return '<div class="empty">尚無記錄</div>';
-  const g=new Map();let total=0;
-  list.forEach((x,j)=>{
-    const k=kk(x.n,x.b);let e=g.get(k);
-    if(!e){e={n:x.n.trim(),b:x.b.trim(),items:[],sum:0};g.set(k,e)}
-    const q=num(x.q)||0;e.items.push({x,j});e.sum+=q;total+=q;
-  });
+  let total=0;const sub=new Map();
   const oyM=act==='rmPull'?orderYarns((st.mach[id]||{}).no):null,okSet=oyM?new Set(oyM.map(y=>kk(y.n||'',y.b||''))):null;
-  let offN=0;if(okSet)g.forEach((e,k)=>{if(!okSet.has(k)){e.off=1;offN+=e.items.length}});
-  const gs=[...g.values()].sort((a,b)=>a.n.localeCompare(b.n,'zh-TW')||a.b.localeCompare(b.b,'zh-TW',{numeric:true}));
-  let h='<table><thead><tr><th>日期</th><th class="n">'+qLabel+'</th><th class="n">刪除</th></tr></thead><tbody>';
-  gs.forEach(e=>{
-    h+='<tr class="gh"><td>'+esc(lab(e.n,e.b)||'（未指定品代／批號）')+(e.off?' <span style="color:var(--warn);font-weight:700">（不在託工單）</span>':'')+'</td><td class="n">小計 '+fmt(e.sum)+'</td><td class="n">'+e.items.length+' 筆</td></tr>';
-    e.items.slice().sort((a,b)=>String(a.x.d).localeCompare(String(b.x.d))||a.j-b.j).forEach(({x,j})=>{
-      const lk=act==='rmPull'?'pulls':'stocks',at='data-sc="mach" data-i="'+id+'" data-l="'+lk+'" data-j="'+j+'"';
-      h+='<tr><td><input class="ce" '+at+' data-f="d" data-date="1" inputmode="none" value="'+fmtD(x.d)+'"></td><td class="n"><input class="ce num" '+at+' data-f="q" data-num="1" inputmode="decimal" value="'+esc(x.q)+'"></td><td class="n"><button class="sm x" style="height:auto;padding:4px 10px" type="button" data-act="'+act+'" data-id="'+id+'" data-j="'+j+'">刪除</button></td></tr>';
-    });
+  let offN=0;
+  const L=list.map((x,j)=>({x,j})).sort((a,b)=>String(a.x.d).localeCompare(String(b.x.d))||a.j-b.j);   // 依日期排序（同日依輸入先後）
+  let h='<table><thead><tr><th>日期</th><th>品代 批號</th><th class="n">'+qLabel+'</th><th class="n">刪除</th></tr></thead><tbody>';
+  L.forEach(({x,j})=>{
+    const q=num(x.q)||0;total+=q;const k=kk(x.n||'',x.b||'');sub.set(k,{t:lab((x.n||'').trim(),(x.b||'').trim()),s:((sub.get(k)||{}).s||0)+q});
+    const off=okSet&&!okSet.has(k);if(off)offN++;
+    const at='data-sc="mach" data-i="'+id+'" data-l="pulls" data-j="'+j+'"';
+    h+='<tr><td><input class="ce" '+at+' data-f="d" data-date="1" inputmode="none" value="'+fmtD(x.d)+'"></td><td>'+esc(lab((x.n||'').trim(),(x.b||'').trim())||'（未指定）')+(off?' <span style="color:var(--warn);font-weight:700">（不在託工單）</span>':'')+'</td><td class="n"><input class="ce num" '+at+' data-f="q" data-num="1" inputmode="decimal" value="'+esc(x.q)+'"></td><td class="n"><button class="sm x" style="height:auto;padding:4px 10px" type="button" data-act="'+act+'" data-id="'+id+'" data-j="'+j+'">刪除</button></td></tr>';
   });
-  return h+'</tbody><tfoot><tr><td>合計</td><td class="n">'+fmt(total)+'</td><td class="n">共 '+list.length+' 筆</td></tr></tfoot></table>'+(offN?'<button class="add" type="button" data-act="clrOffPull" data-id="'+id+'" style="margin:6px 0;color:var(--warn)">移除不在託工單的領紗記錄（'+offN+' 筆）</button>':'');
+  return h+'</tbody><tfoot><tr><td colspan="2">合計　<span style="font-weight:400;font-size:.85em">'+[...sub.values()].map(v=>esc(v.t||'（未指定）')+' '+fmt(v.s)).join('；')+'</span></td><td class="n">'+fmt(total)+'</td><td class="n">共 '+list.length+' 筆</td></tr></tfoot></table>'+(offN?'<button class="add" type="button" data-act="clrOffPull" data-id="'+id+'" style="margin:6px 0;color:var(--warn)">移除不在託工單的領紗記錄（'+offN+' 筆）</button>':'');
 }
 /* 預估完工：成品數量 ÷ (轉速×40÷緯密) = 天數；工作時間為週一 08:00 ～ 週日 08:00（週日 08:00 ～ 週一 08:00 休息） */
 const WD=['日','一','二','三','四','五','六'];
@@ -1181,9 +1185,18 @@ function cmpHTML(o){
   const r=compare(o);
   const qd=r.c.est!==null?r.mq-r.c.est:null;
   const yr=r.rows.map(x=>{const d=(x.est!==null&&x.mn)?x.mn-x.est:null;return [(x.n||'—')+(x.extra?'（託工單未列）':''),x.b||'—',x.need,x.est,x.mn||null,{v:d,red:d!==null&&r4(d)>0}]});
+  const mrows=r.ms.map((id,i)=>{const m=st.mach[id];let q=0;
+    if(norm(m.no)===norm(o.no))q+=mcalc(m,true).qty||0;
+    (m.runs||[]).filter(x=>norm(x.no)===norm(o.no)).forEach(x=>{q+=runMade(x)});
+    const d=r.c.est!==null?q-r.c.est:null;
+    return [id,i===0?r.c.qty:null,i===0?r.c.est:null,q||null,{v:d,red:d!==null&&d>0}]});
+  if(!mrows.length)mrows.push(['—',r.c.qty,r.c.est,null,{v:null}]);
+  else if(mrows.length>1)mrows.push(['合計',null,null,r.mq||null,{v:qd,red:qd!==null&&qd>0}]);
+  const yr2=r.rows.map(x=>{const d=(x.est!==null&&x.mn)?x.mn-x.est:null;const ids=Object.keys(x.mm||{});
+    return [ids.length?ids.join('、'):'—',(x.n||'—')+(x.extra?'（託工單未列）':''),x.b||'—',x.need,x.est,x.mn||null,{v:d,red:d!==null&&d>0}]});
   return '<div class="cmp">'+
-    rawTable({head:[['託工數量',1],['預估可生產數量',1],['機台成品數量合計',1],['差異：機台 − 預估',1]],rows:[[r.c.qty,r.c.est,r.mq||null,{v:qd,red:qd!==null&&qd>0}]]})+
-    rawTable({head:[['品代'],['批號'],['託工用紗量',1],['預估用紗量',1],['機台所需用紗量',1],['差異：機台 − 預估',1]],rows:yr})+'</div>';
+    rawTable({head:[['機台號'],['託工數量',1],['預估可生產數量',1],['機台成品數量',1],['差異：機台 − 預估',1]],rows:mrows})+
+    rawTable({head:[['機台號'],['品代'],['批號'],['託工用紗量',1],['預估用紗量',1],['機台所需用紗量',1],['差異：機台 − 預估',1]],rows:yr2})+'</div>';
 }
 
 /* ---------- 第一大區：一、託工單 ---------- */
@@ -1195,6 +1208,7 @@ function orderStatus(){
   return has?['未儲存',1]:['新單',0];
 }
 let coilOpen=false;
+const DUALM=['3-1','3-2','6-7','6-8'];      // 可雙盤生產（同時兩個盤頭）的機台
 function coilDone(c){
   try{const k=norm(c.no||'');if(!k)return null;
     const L=JSON.parse(localStorage.getItem('prodLog')||'[]').filter(x=>x.type==='fin'&&!x.x&&norm(x.no||'')===k&&(!c.m||!x.m||x.m===c.m));
@@ -1202,7 +1216,7 @@ function coilDone(c){
 }
 function subHTML(s){
   const a=A('sub',0),cd=s.cdraft||(s.cdraft=coilDraftB()),ac=A('sub',0,'cdraft',0);
-  return '<div class="card" data-ci="0"><div class="card-h"><b>01｜託工單<span id="subNo">'+((s.no||'').trim()?'　'+esc(s.no.trim()):'')+'</span></b><span class="hb"><span class="stat" id="stat"></span><button class="p" type="button" data-act="saveOrder" data-role="saveBtn">儲存</button><button type="button" data-act="newOrder">新增</button><button type="button" class="x" data-act="delOrder" data-role="delBtn" disabled>刪除</button></span></div>'+
+  return '<div class="card" data-ci="0"><div class="card-h"><b>02｜託工單<span id="subNo">'+((s.no||'').trim()?'　'+esc(s.no.trim()):'')+'</span></b><span class="hb"><span class="stat" id="stat"></span><button class="p" type="button" data-act="saveOrder" data-role="saveBtn">儲存</button><button type="button" data-act="newOrder">新增</button><button type="button" class="x" data-act="delOrder" data-role="delBtn" disabled>刪除</button></span></div>'+
     '<div class="eq">'+inp(a,'no','布號',s.no,{w:1,up:1})+inp(a,'qty','託工數量 (碼)',s.qty,{n:1})+'</div>'+
     '<div class="sh">A｜入庫盤頭</div>'+
     '<div class="rw crow">'+inp(ac,'d','日期',cd.d,{date:1,dq:1})+inp(ac,'no','盤頭號',cd.no,{up:1})+inp(ac,'l','盤頭長度 (碼)',cd.l,{n:1})+
@@ -1211,7 +1225,7 @@ function subHTML(s){
     (!coilOpen?'':s.coils.length?s.coils.map((c,j)=>{const b=A('sub',0,'coils',j);
       const fd=coilDone(c);
       return '<div class="rw k6">'+inp(b,'d','日期',c.d,{date:1})+inp(b,'no','盤頭號',c.no,{up:1})+inp(b,'l','盤頭長度 (碼)',c.l,{n:1})+machSel(b,'m','預排機台號',c.m)+chk(b,'ok','排定',c.ok,!c.m)+xbtn('rmCoil','data-j="'+j+'"')+'</div>'+
-        '<div class="eq">'+inp(b,'pre','已生產過數量 (碼)（沒有就留空）',c.pre,{n:1})+'</div>'+
+        '<div class="eq">'+inp(b,'pre','已生產過數量 (碼)（沒有就留空）',c.pre,{n:1})+(DUALM.includes(c.m)?chk(b,'dual','雙盤生產',c.dual,false):'')+'</div>'+
         (fd?'<div class="coildone">✓ 完成　'+esc(fd.m||'')+' 機台　'+fmtD(Link.isoD(fd.at))+(fd.qty!=null?'　已生產 '+fmt(num(fd.qty))+' 碼':'')+'</div>':'')}).join(''):'<div class="empty">尚無入庫盤頭記錄</div>')+
     '<div class="eq estrow" style="margin-top:14px">'+out('總盤頭數量 (碼)','ct')+'<span class="op">×</span>'+inp(a,'shr','預估織縮 (%)',s.shr,{n:1})+'<span class="op">=</span>'+out('預估可生產數量 (碼)','est')+'</div>'+
     '<div class="sh">B｜每碼用紗量</div>'+
@@ -1328,7 +1342,7 @@ function schedCancel(oid,u){
 function scheduledFor(id){
   const L=[];
   st.orders.forEach(o=>o.coils.forEach(c=>{
-    if(c.m===id&&c.ok)L.push({key:o.id+'|'+c.u,o,c,text:(o.no||'（未填布號）')+(c.no?' ／ 盤頭 '+c.no:'')+'（'+fmt(num(c.l))+' 碼）'});
+    if(c.m===id&&c.ok&&!coilDone(c))L.push({key:o.id+'|'+c.u,o,c,text:(o.no||'（未填布號）')+(c.no?' ／ 盤頭 '+c.no:'')+'（'+fmt(num(c.l))+' 碼）'+(c.dual?'（雙盤）':'')});
   }));
   return L;
 }
@@ -1375,8 +1389,8 @@ function panelHTML(id){
   const rows4=(list,l,qLabel,act)=>list.map((p,j)=>{const b=A('mach',id,l,j);
     return '<div class="rw p4">'+inp(b,'d','日期',p.d,{date:1})+nb(b,p)+inp(b,'q',qLabel,p.q,{n:1})+xbtn(act,'data-id="'+id+'" data-j="'+j+'"')+'</div>'}).join('');
   const Ad=A('mach',id,'draft',0),Ap=A('mach',id,'pdraft',0),As=A('mach',id,'sdraft',0),Ab=A('mach',id,'bdraft',0);
-  const drow=(ad,dr,ql,add,clr,calc)=>'<div class="rw drow">'+nb(ad,dr)+inp(ad,'d','日期',dr.d,{date:1,dq:1})+inp(ad,'q',ql,dr.q,{n:1,calc:calc})+
-    '<button class="p" type="button" data-act="'+add+'" data-id="'+id+'">新增</button><button type="button" data-act="'+clr+'" data-id="'+id+'">清除</button></div>';
+  const drow=(ad,dr,ql,add,clr,calc)=>'<div class="rw drow">'+inp(ad,'d','日期',dr.d,{date:1})+nb(ad,dr)+inp(ad,'q',ql,dr.q,{n:1,calc:calc})+
+    '<button class="p" type="button" title="新增" style="font-size:1.3rem;font-weight:700" data-act="'+add+'" data-id="'+id+'">＋</button><button type="button" title="清除" style="font-size:1.3rem" data-act="'+clr+'" data-id="'+id+'">×</button></div>';
   return '<div class="card"><div class="card-h"><b>機台 #'+id+'</b><span class="hb"><span class="stat" id="mstat"></span><button class="p" type="button" data-act="saveMach" data-id="'+id+'" id="mSave">儲存</button></span></div><div data-o="warn"></div>'+
     '<div class="sh" style="margin-top:0;border-top:0;padding-top:0">01｜生產設定</div>'+
     '<div class="eq">'+srcSel+inp(a,'no','布號',m.no,{w:1,up:1})+inp(a,'coilNo','盤頭號',m.coilNo,{up:1})+'</div>'+
@@ -1385,14 +1399,10 @@ function panelHTML(id){
     '<div class="sh">02｜開機與預估完工</div><div>'+
     '<div class="eq">'+inp(a,'start','開機時間',m.start,{dt:1})+inp(a,'rpm','轉速',m.rpm,{n:1})+inp(a,'pit','緯密 (T)',m.pit,{n:1})+'</div>'+
     '<div class="eq">'+out('日產量 (碼/天)','daily')+out('所需天數','days')+'<label class="w">預估完工時間<div class="val"><span data-o="fin">—</span></div></label></div></div>'+
-    '<div class="sh">03｜緯紗用量</div>'+
-    '<button class="add" type="button" data-act="tg" data-k="pull" style="margin:6px 0;text-align:left">'+(fold.pull?'▲':'▼')+' A｜領紗記錄</button>'+
+    '<div class="sh">03｜領用記錄</div>'+
+    '<button class="add" type="button" data-act="tg" data-k="pull" style="margin:6px 0;text-align:left">'+(fold.pull?'▲':'▼')+' A1｜領用記錄（依日期排序）</button>'+
     '<div style="display:'+(fold.pull?'block':'none')+'">'+drow(Ap,m.pdraft,'領用數量 (kg)','addPull','clrPull')+
     '<div class="sh2">累計領用 (kg)（只留目前布號這一組）</div><div data-o="plist"></div><button class="add" type="button" data-act="clrAllPull" data-id="'+id+'" style="margin:6px 0">清除全部領紗記錄</button></div>'+
-    '<button class="add" type="button" data-act="tg" data-k="back" style="margin:6px 0;text-align:left">'+(fold.back?'▲':'▼')+' A2｜回溯補錄（前面盤頭沒有領紗記錄時使用）</button>'+
-    '<div style="display:'+(fold.back?'block':'none')+'"><div class="note2" style="margin:0 0 6px">① 補錄過去的領紗：選過去的日期、品代批號與領用量，會併入上方累計領用。<br>② 前面盤頭已織碼數：依每碼用紗量補算已用紗量（已用、應餘會一併調整）。</div>'+
-    drow(Ab,m.bdraft,'補錄領用數量 (kg)','addBack','clrBack')+
-    '<div class="eq">'+inp(a,'backMade','前面盤頭已織數量 (碼)（沒有就留空）',m.backMade,{n:1})+'</div></div>'+
     '<div class="sh2">B｜已生產數量記錄（連動第三大區，僅顯示明細；請在第三大區輸入）</div>'+
     '<div data-o="mlist"></div>'+
     '<button class="add" type="button" data-act="openSw" data-id="'+id+'" style="margin:8px 0;font-weight:700">⇄ 換布號（同一盤頭，接著生產下一個布號）</button>'+
@@ -1400,7 +1410,7 @@ function panelHTML(id){
       '<div style="display:'+(fold.runs?'block':'none')+'"><div data-o="runs"></div></div>':'')+
     '<button class="add" type="button" data-act="tg" data-k="mused" style="margin:6px 0;text-align:left">'+(fold.mused?'▲':'▼')+' C｜各紗種已用紗量（已生產數量 × 每碼用紗量）</button>'+
     '<div style="display:'+(fold.mused?'block':'none')+'"><div data-o="mused"></div></div>'+
-    '<button class="add" type="button" data-act="tg" data-k="stock" style="margin:6px 0;text-align:left">'+(fold.stock?'▲':'▼')+' D｜廠內庫存記錄</button>'+
+    '<button class="add" type="button" data-act="tg" data-k="stock" style="margin:6px 0;text-align:left">'+(fold.stock?'▲':'▼')+' D｜機台庫存</button>'+
     '<div style="display:'+(fold.stock?'block':'none')+'">'+drow(As,m.sdraft,'庫存量 (kg)','addStock','clrStock',1)+
     '<div class="sh2">目前庫存 (kg)</div><div data-o="slist"></div></div>'+
     '<div class="sh">04｜整合</div>'+
@@ -1527,9 +1537,11 @@ function update(){
     const mu=pn.querySelector('[data-o="mused"]');
     if(mu){
       const yr=effYarns(m).filter(y=>y.n.trim()||y.b.trim()||num(y.wy)!==null);
-      mu.innerHTML=yr.length?'<table><thead><tr><th>品代 批號</th><th class="n">每碼用量</th><th class="n">累計生產</th><th class="n">已用量</th></tr></thead><tbody>'+
-        yr.map(y=>{const wy=num(y.wy);return '<tr><td>'+esc(lab(y.n,y.b)||'（未填品代）')+'</td><td class="n">'+fmt(wy)+'</td><td class="n">'+fmt(((c.made||0)+(num(m.backMade)||0))||null)+'</td><td class="n"><b>'+fmt(wy!==null&&((c.made||0)+(num(m.backMade)||0))?((c.made||0)+(num(m.backMade)||0))*wy:null)+'</b></td></tr>'}).join('')+
-        '</tbody></table>':'<div class="empty">請先在機台填入布號（需有同布號的託工單，並填寫紗種與每碼用紗量）</div>';
+      if(!mu.contains(document.activeElement))mu.innerHTML=yr.length?'<table><thead><tr><th>品代</th><th>批號</th><th class="n">每碼用量</th><th class="n">累計生產</th><th class="n">已用量</th></tr></thead><tbody>'+
+        yr.map((y,yi)=>{const wy=num(y.wy),tot=(c.made||0);
+          const ip=(f,v,l)=>'<input class="ce" list="'+l+'" data-yov="'+yi+'" data-yf="'+f+'" value="'+esc(v)+'" style="text-transform:uppercase">';
+          return '<tr><td>'+ip('n',y.n,'dlName')+'</td><td>'+ip('b',y.b,'dlBatch')+'</td><td class="n">'+fmt(wy)+'</td><td class="n">'+fmt(tot||null)+'</td><td class="n"><b>'+fmt(wy!==null&&tot?tot*wy:null)+'</b></td></tr>'}).join('')+
+        '</tbody></table>'+((m.yov||[]).length?'<button class="add" type="button" data-act="yovReset" data-id="'+st.sel+'" style="margin:6px 0">↻ 重新抓取（還原為託工單的品代／批號）</button>':'<div class="note2" style="margin-top:4px">品代／批號可直接修改，用量與領用、庫存會依修改後的品代批號重新比對。</div>'):'<div class="empty">請先在機台填入布號（需有同布號的託工單，並填寫紗種與每碼用紗量）</div>';
     }
     const sg=sigOf(m),dirty=m.sig!==sg,has=hasData(m),ms=$('mstat'),mb=$('mSave');
     if(ms){
@@ -1651,6 +1663,15 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('compositionend',e=>{if(e.target.dataset&&e.target.dataset.up)e.target.dispatchEvent(new Event('input',{bubbles:true}))});
 document.addEventListener('change',e=>{
+  if(e.target.dataset&&e.target.dataset.yov!==undefined){
+    const M=st.mach[st.sel],t=e.target,key=t.dataset.yov,f=t.dataset.yf;
+    const cur=effYarns(M).filter(y=>y.n.trim()||y.b.trim()||num(y.wy)!==null)[+key];if(!cur)return;
+    const k0=cur._k||kk(cur.n||'',cur.b||'');
+    let o=M.yov.find(x=>x.k===k0);
+    if(!o){o={k:k0,n:cur.n,b:cur.b,on:cur.n,ob:cur.b};M.yov.push(o)}
+    o[f]=t.value.trim().toUpperCase();
+    if(norm(o.n)===norm(o.on||'')&&norm(o.b)===norm(o.ob||''))M.yov=M.yov.filter(x=>x!==o);
+    save();renderMach();return}
   if(e.target.id==='machSel'){st.sel=e.target.value;persist();renderMach();return}
   if(e.target.id==='srcSel'){
     const m=st.mach[st.sel],v=e.target.value;
@@ -1674,23 +1695,27 @@ document.addEventListener('change',e=>{
 function addCoilRec(){
   const c=st.cur,cd=c.cdraft||(c.cdraft=coilDraftB());
   if(!(num(cd.l)>0)){alert('請輸入盤頭長度 (碼)');return}
-  c.coils.push({u:uid(),d:cd.d||today(),no:cd.no,l:String(num(cd.l)),m:cd.m,ok:false,pre:''});
+  c.coils.push({u:uid(),d:cd.d||today(),no:cd.no,l:String(num(cd.l)),m:cd.m,ok:false,pre:'',dual:false});
   c.cdraft={d:cd.d,no:'',l:'',m:''};
   save();renderSub();
   setTimeout(()=>{const e=document.querySelector('#subList [data-l="cdraft"][data-f="no"]');if(e)e.focus()},0);
 }
 function stockList(list,id){
-  if(!list.length)return '<div class="empty">尚無庫存記錄</div>';
-  const L=list.map((x,j)=>({x,j})).sort((a,b)=>(a.x.n||'').localeCompare(b.x.n||'','zh-TW')||(a.x.b||'').localeCompare(b.x.b||'','zh-TW',{numeric:true}));
+  const cy=new Set(effYarns(st.mach[id]||{no:''}).filter(y=>(y.n||'').trim()||(y.b||'').trim()).map(y=>kk(y.n||'',y.b||'')));
+  let L=list.map((x,j)=>({x,j}));const all=L.length;       // 目前庫存只留目前生產的品代（其他品代的記錄保留但不顯示）
+  if(cy.size)L=L.filter(o=>cy.has(kk(o.x.n||'',o.x.b||'')));
+  const hiddenN=all-L.length;
+  const hnote=hiddenN?'<div class="note2" style="margin-top:6px">另有 '+hiddenN+' 筆非目前生產品代的庫存記錄已隱藏。</div>':'';
+  if(!L.length)return '<div class="empty">尚無庫存記錄</div>'+hnote;
+  L.sort((a,b)=>String(a.x.d).localeCompare(String(b.x.d))||(a.x.n||'').localeCompare(b.x.n||'','zh-TW')||(a.x.b||'').localeCompare(b.x.b||'','zh-TW',{numeric:true}));
   let total=0;
-  let h='<table><thead><tr><th>日期</th><th class="n">庫存量 (kg)</th><th class="n">刪除</th></tr></thead><tbody>';
+  let h='<table><thead><tr><th>日期</th><th>品代 批號</th><th class="n">庫存量 (kg)</th><th class="n">刪除</th></tr></thead><tbody>';
   L.forEach(({x,j})=>{
     total+=num(x.q)||0;
     const at='data-sc="mach" data-i="'+id+'" data-l="stocks" data-j="'+j+'"';
-    h+='<tr class="gh"><td colspan="3">'+esc(lab((x.n||'').trim(),(x.b||'').trim())||'（未指定品代／批號）')+'</td></tr>'+
-      '<tr><td><input class="ce" '+at+' data-f="d" data-date="1" inputmode="none" value="'+fmtD(x.d)+'"></td><td class="n"><input class="ce num" '+at+' data-f="q" data-num="1" data-calc="1" inputmode="'+(Dkp.coarse()?'none':'decimal')+'" value="'+esc(x.q)+'"></td><td class="n"><button class="sm x" style="height:auto;padding:4px 10px" type="button" data-act="rmStock" data-id="'+id+'" data-j="'+j+'">刪除</button></td></tr>';
+    h+='<tr><td><input class="ce" '+at+' data-f="d" data-date="1" inputmode="none" value="'+fmtD(x.d)+'"></td><td>'+esc(lab((x.n||'').trim(),(x.b||'').trim())||'（未指定）')+'</td><td class="n"><input class="ce num" '+at+' data-f="q" data-num="1" data-calc="1" inputmode="'+(Dkp.coarse()?'none':'decimal')+'" value="'+esc(x.q)+'"></td><td class="n"><button class="sm x" style="height:auto;padding:4px 10px" type="button" data-act="rmStock" data-id="'+id+'" data-j="'+j+'">刪除</button></td></tr>';
   });
-  return h+'</tbody><tfoot><tr><td>合計</td><td class="n">'+fmt(total)+'</td><td class="n">共 '+list.length+' 種</td></tr></tfoot></table>';
+  return h+'</tbody><tfoot><tr><td colspan="2">合計</td><td class="n">'+fmt(total)+'</td><td class="n">共 '+L.length+' 筆</td></tr></tfoot></table>'+hnote;
 }
 function addRec(kind){
   const M=st.mach[st.sel],made=kind==='made',stock=kind==='stock',back=kind==='back';
@@ -1850,6 +1875,7 @@ document.addEventListener('click',e=>{
     case 'addBack':addRec('back');return;
     case 'clrBack':M.bdraft=draftB();save();renderMach();return;
     case 'clrStock':M.sdraft=draftB();save();renderMach();return;
+    case 'yovReset':M.yov=[];save();renderMach();return;
     case 'rmStock':M.stocks.splice(j,1);break;
     default:return;
   }
