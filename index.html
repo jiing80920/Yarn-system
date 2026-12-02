@@ -490,7 +490,7 @@ function App(){
   const toggleFin=()=>{
     if(fin){saveLog(loadLog().map(x=>(x.type==="fin"&&x.m===mid&&x.fa===fin)?Object.assign({},x,{x:1}):x));setFin("");return}
     askP("確定「"+mid+"」機台已完工？",()=>{const f=new Date().toISOString();
-      logAdd({type:"fin",m:mid,no:cno,fab:cm?cm.fab:"",len:cm?cm.len:beam,qty:done,total:total,at:Date.now(),fa:f,rc:recs.map(r=>({d:mmdd(new Date(r.time)),q:r.qty}))});setFin(f);
+      logAdd({type:"fin",m:mid,no:cno,fab:cm?cm.fab:"",len:cm?cm.len:beam,qty:done,total:total,at:Date.now(),fa:f,nt:Object.assign({},NT0,(loadX()[mid]||{}).note||{}),rc:recs.map(r=>({d:mmdd(new Date(r.time)),q:r.qty}))});setFin(f);
       const nx=nextCoil();
       if(nx)setTimeout(()=>askP("「"+mid+"」已完工並存檔。\n是否開啟此機台的下一張託工單？\n布號 "+(nx.fab||"—")+"／盤頭 "+nx.no+"（"+(nx.len||"—")+" 碼）\n確定後開始新單的生產紀錄。",()=>startNext(nx)),60);
       else setTimeout(()=>askP("「"+mid+"」已完工並存檔。\n這台機台尚未排定下一組，是否現在排程？\n（可手動新增，或選取已建立、尚未排機台的託工單）",()=>{setPqOpen(true);setPqErr("");setTimeout(()=>{try{const el=document.getElementById("pqBox");if(el)el.scrollIntoView({block:"center"})}catch(e){}},80)}),60)})};
@@ -535,22 +535,24 @@ function App(){
       saveMachine(mid,curData);
       const all=loadAll();
       const list=MACHINES.map(n=>{const d=all[n]||{};const recs=(d.recs||[]).map(r=>({qty:r.qty,time:new Date(r.time)}));return {n:n,d:d,recs:recs,r:computeRow({total:d.total||"",pre:d.pre||"",rpm:d.rpm||"",strips:d.strips||"",eff:d.eff||"",startStr:d.startStr,recs:recs},cfg)}});
+      const nInfo=n=>{try{return {fab:window.parent.fabOfMach(n)||"",coil:window.parent.coilOfMach(n)||""}}catch(e){return {fab:"",coil:""}}};
       const XB=loadX(),FL=loadLog().filter(x=>x.type==="fin"&&!x.x);
       const finOf=n=>FL.filter(x=>x.m===n&&x.fa!==((XB[n]||{}).fin||"")).sort((a,b)=>a.at-b.at);
       const maxRec=Math.max(1,...list.map(x=>x.recs.length),...FL.map(x=>(x.rc||[]).length));
-      const head=["機台","轉速","日產量","總成品數量","條數","效率(%)","起算時間","已織","剩餘數量","預計完工日期時間","記錄筆數","狀態"];
+      const head=["機台","布號","轉速","日產量","總成品數量","條數","效率(%)","起算時間","已織","剩餘數量","預計完工日期時間","記錄筆數","狀態"];
       for(let i=1;i<=maxRec;i++)head.push("產量"+i);
       const rows=[head],yel=[];
       list.forEach(x=>{
         finOf(x.n).forEach(f=>{
           const rc=f.rc||[],T=parseFloat(f.total);
-          const row=[x.n,"","",f.total||"","","","",f.qty==null?"":f.qty,(f.total!==""&&f.total!=null&&!isNaN(T)&&f.qty!=null)?T-f.qty:"","已完工　"+fmtFull(new Date(f.at)).slice(0,16),rc.length||"","完工"+(f.no?"（盤頭 "+f.no+(f.fab?"／"+f.fab:"")+"）":"")];
+          const row=[x.n,f.fab||"","","",f.total||"","","","",f.qty==null?"":f.qty,(f.total!==""&&f.total!=null&&!isNaN(T)&&f.qty!=null)?T-f.qty:"","已完工　"+fmtFull(new Date(f.at)).slice(0,16),rc.length||"","完工"+((f.no||f.fab)?" ("+(f.no||"")+"/"+(f.fab||"")+")":"")];
           for(let i=0;i<maxRec;i++)row.push(rc[i]?rc[i].q:"");
           yel.push(rows.length);rows.push(row)});
         const has=!!all[x.n];const T=parseFloat(x.d.total);
         const isFin=x.r.finish==="已完工"||!!(XB[x.n]||{}).fin;
-        const row=[x.n,has?x.d.rpm||"":"",x.r.daily!==null?Math.round(x.r.daily*100)/100:"",has?x.d.total||"":"",has?x.d.strips||"":"",has?x.d.eff||"":"",has?(x.d.startStr||"").replace("T"," "):""];
-        row.push(x.recs.length?x.r.done:"",(has&&x.d.total!==""&&!isNaN(T))?x.r.remain:"",x.r.finish,x.recs.length||"",has?(isFin?"完工":"生產中"):"");
+        const inf=nInfo(x.n);
+        const row=[x.n,inf.fab,has?x.d.rpm||"":"",x.r.daily!==null?Math.round(x.r.daily*100)/100:"",has?x.d.total||"":"",has?x.d.strips||"":"",has?x.d.eff||"":"",has?(x.d.startStr||"").replace("T"," "):""];
+        row.push(x.recs.length?x.r.done:"",(has&&x.d.total!==""&&!isNaN(T))?x.r.remain:"",x.r.finish,x.recs.length||"",has?(isFin?"完工":"生產中")+((inf.coil||inf.fab)?" ("+inf.coil+"/"+inf.fab+")":""):"");
         for(let i=0;i<maxRec;i++)row.push(x.recs[i]?x.recs[i].qty:"");
         if(isFin)yel.push(rows.length);rows.push(row)});
       const detail=[["機台","第幾筆","數量","記錄時間"]];
@@ -562,7 +564,7 @@ function App(){
       const ws0=XLSX.utils.aoa_to_sheet(sumRows);
       ws0["!cols"]=[{wch:8},{wch:11},{wch:13},{wch:11},{wch:11},{wch:11},{wch:20}];
       const ws1=XLSX.utils.aoa_to_sheet(rows);
-      ws1["!cols"]=head.map((t,i)=>({wch:i===0?8:(i===6||i===9)?20:(i===11)?24:11}));
+      ws1["!cols"]=head.map((t,i)=>({wch:i===0?8:i===1?14:(i===7||i===10)?20:(i===12)?26:11}));
       ws1["!freeze"]={xSplit:1,ySplit:1};
       yel.forEach(r=>{for(let c=0;c<head.length;c++){const ad=XLSX.utils.encode_cell({r:r,c:c});if(!ws1[ad])ws1[ad]={t:"s",v:""};ws1[ad].s={fill:{patternType:"solid",fgColor:{rgb:"FFFF00"}}}}});
       const ws2=XLSX.utils.aoa_to_sheet(detail);
@@ -570,14 +572,18 @@ function App(){
       const lrows=[["時間","類型","機台","盤頭號","布號","盤頭長","完工時已生產數量","生產明細","領紗記錄","換布歷史"]].concat(loadLog().filter(x=>!x.x).sort((a,b)=>a.at-b.at).map(x=>[fmtFull(new Date(x.at)),x.type==="fin"?"完工":x.type==="switch"?"換布號":"選用新盤頭",x.m,x.no||"",x.fab||"",x.len||"",(x.type==="fin"||x.type==="switch")?(x.qty==null?"":x.qty):"",(x.rc||[]).map(r=>r.d+" "+r.q).join("；"),(x.pl||[]).map(p=>(p.d||"")+" "+(p.n||"")+" "+(p.b||"")+" "+p.q+"kg").join("；"),(x.rn||[]).map(r=>(r.no||"—")+" "+(r.q||0)+"碼").join("；")]));
       const ws3=XLSX.utils.aoa_to_sheet(lrows);ws3["!cols"]=[{wch:20},{wch:12},{wch:8},{wch:14},{wch:14},{wch:10},{wch:16},{wch:40},{wch:50},{wch:30}];
       const XA=loadX();
-      const nrows=[["機台","機上緯密(T)","張力(N)","左絞邊","右絞邊","平綜","開口","捲取幅寬(公分)","捲取幅寬(英吋)","其他備註"]].concat(MACHINES.map(n=>{const t=Object.assign({},NT0,(XA[n]||{}).note||{});return [n,t.tw,t.ten,t.tl,t.tr,t.ph,t.op,t.cm,t.inch,t.other]}));
-      const ws4=XLSX.utils.aoa_to_sheet(nrows);ws4["!cols"]=[{wch:8},{wch:12},{wch:9},{wch:9},{wch:9},{wch:9},{wch:9},{wch:14},{wch:14},{wch:40}];
+      const NH=["機上緯密(T)","張力(N)","左絞邊","右絞邊","平綜","開口","捲取幅寬(公分)","捲取幅寬(英吋)","其他備註"],NK=["tw","ten","tl","tr","ph","op","cm","inch","other"];
+      const nrows=[["機台","布號","盤頭號"].concat(NH)].concat(MACHINES.map(n=>{const t=Object.assign({},NT0,(XA[n]||{}).note||{}),inf=nInfo(n);return [n,inf.fab,inf.coil].concat(NK.map(k=>t[k]))}));
+      const ws4=XLSX.utils.aoa_to_sheet(nrows);ws4["!cols"]=[{wch:8},{wch:14},{wch:12}].concat(NH.map((t,i)=>({wch:i===8?40:12})));
+      const frows=[["機台","布號","盤頭號","完工時間"].concat(NH)].concat(FL.slice().sort((a,b)=>a.at-b.at).map(f=>{const t=Object.assign({},NT0,f.nt||{});return [f.m,f.fab||"",f.no||"",fmtFull(new Date(f.at))].concat(NK.map(k=>t[k]))}));
+      const ws5=XLSX.utils.aoa_to_sheet(frows);ws5["!cols"]=[{wch:8},{wch:14},{wch:12},{wch:20}].concat(NH.map((t,i)=>({wch:i===8?40:12})));
       const wb=XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb,ws0,"完工時間總表");
       XLSX.utils.book_append_sheet(wb,ws1,"19台總表");
       XLSX.utils.book_append_sheet(wb,ws2,"生產紀錄明細");
       XLSX.utils.book_append_sheet(wb,ws3,"完工與盤頭記錄");
-      XLSX.utils.book_append_sheet(wb,ws4,"機台備註");
+      XLSX.utils.book_append_sheet(wb,ws4,"生產條件紀錄-目前生產");
+      XLSX.utils.book_append_sheet(wb,ws5,"生產條件紀錄-完工記錄");
       const buf=XLSX.write(wb,{bookType:"xlsx",type:"array"});
       setExpMsg(await saveFile("F345-19台機台資料-"+stamp()+".xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buf));
     }catch(e){setExpMsg("匯出失敗："+(e&&e.message?e.message:e))}
@@ -737,7 +743,7 @@ function App(){
           h("div",{style:{flex:1}},h("label",{style:{marginTop:0}},"英吋"),numIn(nt.inch,v=>setNt(p=>Object.assign({},p,{inch:v,cm:v===""?"":String(Math.round(parseFloat(v)*2.54*100)/100)}))))),
         h("label",null,"其他"),
         h("textarea",{value:nt.other,placeholder:"其他備註",onChange:e=>{const v=e.target.value;setNt(p=>Object.assign({},p,{other:v}))},style:{width:"100%",minHeight:90,borderRadius:12,border:"1px solid var(--line)",background:"var(--bg)",color:"var(--tx)",fontSize:18,padding:12,fontFamily:"inherit",boxSizing:"border-box"}}),
-        h("div",{className:"note"},"備註依機台分別儲存，並包含在備份（JSON）與 Excel 匯出（「機台備註」工作表）中。"))),
+        h("div",{className:"note"},"備註依機台分別儲存，並包含在備份（JSON）與 Excel 匯出（「生產條件紀錄-目前生產」與「生產條件紀錄-完工記錄」工作表）中。"))),
     h("div",{className:"card"},
       h("button",{className:"tog",onClick:()=>setSumOpen(o=>!o)},h("span",null,"所有機台完工時間總表"),h("span",null,sumOpen?"▲":"▼")),
       sumOpen&&(()=>{
@@ -1137,6 +1143,7 @@ function machPre(m){
   if(c)return num(c.pre)||0;
   return num(m.pre)||0;
 }
+function coilOfMach(id){const m=st.mach[id];return m?String(m.coilNo||'').trim():''}
 function fabOfMach(id){const m=st.mach[id];return m?String(m.no||'').trim():''}
 function finishCalc(m,qty){
   const rpm=num(m.rpm),pit=num(m.pit);
