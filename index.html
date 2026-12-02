@@ -1397,7 +1397,7 @@ function panelHTML(id){
     return '<div class="rw p4">'+inp(b,'d','日期',p.d,{date:1})+nb(b,p)+inp(b,'q',qLabel,p.q,{n:1})+xbtn(act,'data-id="'+id+'" data-j="'+j+'"')+'</div>'}).join('');
   const Ad=A('mach',id,'draft',0),Ap=A('mach',id,'pdraft',0),As=A('mach',id,'sdraft',0),Ab=A('mach',id,'bdraft',0);
   const drow=(ad,dr,ql,add,clr,calc)=>'<div class="rw drow">'+inp(ad,'d','日期',dr.d,{date:1})+nb(ad,dr)+inp(ad,'q',ql,dr.q,{n:1,calc:calc})+
-    '<button class="p" type="button" title="新增" style="font-size:1.3rem;font-weight:700" data-act="'+add+'" data-id="'+id+'">＋</button><button type="button" title="清除" style="font-size:1.3rem" data-act="'+clr+'" data-id="'+id+'">×</button></div>';
+    '<button class="p" type="button" title="新增" style="font-size:2rem;font-weight:700;line-height:1;padding:0;display:flex;align-items:center;justify-content:center" data-act="'+add+'" data-id="'+id+'">＋</button><button type="button" title="清除" style="font-size:2rem;line-height:1;padding:0;display:flex;align-items:center;justify-content:center" data-act="'+clr+'" data-id="'+id+'">×</button></div>';
   return '<div class="card"><div class="card-h"><b>機台 #'+id+'</b><span class="hb"><span class="stat" id="mstat"></span><button class="p" type="button" data-act="saveMach" data-id="'+id+'" id="mSave">儲存</button></span></div><div data-o="warn"></div>'+
     '<div class="sh" style="margin-top:0;border-top:0;padding-top:0">01｜生產設定</div>'+
     '<div class="eq">'+srcSel+inp(a,'no','布號',m.no,{w:1,up:1})+inp(a,'coilNo','盤頭號',m.coilNo,{up:1})+'</div>'+
