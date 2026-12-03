@@ -353,7 +353,7 @@ function coilList(){const s=ysState(),out=[];
   const push=o=>(o.coils||[]).forEach(c=>{if(c&&nk(c.no))out.push({no:String(c.no).trim(),fab:o.no||"",shr:o.shr==null?"":o.shr,len:c.l||"",m:c.m||"",ok:!!c.ok})});
   (s.orders||[]).forEach(push);if(s.cur)push(s.cur);return out}
 function findCoil(no,mid){const k=nk(no);if(!k)return null;const l=coilList().filter(c=>nk(c.no)===k);return l.find(c=>c.m===mid)||l[0]||null}
-const NT0={tw:"",ten:"",tl:"",tr:"",ph:"",op:"",cm:"",inch:"",other:""};
+const NT0={tw:"",ten:"",tl:"",tr:"",ph:"",op:"",bl:"",bh:"",sl:"",sh:"",cm:"",inch:"",other:""};
 function initNote(n){const x=loadX()[n]||{};return Object.assign({},NT0,x.note||{})}
 function initNo(n){const x=loadX()[n]||{};return x.no||(((ysState().mach||{})[n])||{}).coilNo||""}
 const LK="prodLog";
@@ -572,11 +572,11 @@ function App(){
       const lrows=[["時間","類型","機台","盤頭號","布號","盤頭長","完工時已生產數量","生產明細","領紗記錄","換布歷史"]].concat(loadLog().filter(x=>!x.x).sort((a,b)=>a.at-b.at).map(x=>[fmtFull(new Date(x.at)),x.type==="fin"?"完工":x.type==="switch"?"換布號":"選用新盤頭",x.m,x.no||"",x.fab||"",x.len||"",(x.type==="fin"||x.type==="switch")?(x.qty==null?"":x.qty):"",(x.rc||[]).map(r=>r.d+" "+r.q).join("；"),(x.pl||[]).map(p=>(p.d||"")+" "+(p.n||"")+" "+(p.b||"")+" "+p.q+"kg").join("；"),(x.rn||[]).map(r=>(r.no||"—")+" "+(r.q||0)+"碼").join("；")]));
       const ws3=XLSX.utils.aoa_to_sheet(lrows);ws3["!cols"]=[{wch:20},{wch:12},{wch:8},{wch:14},{wch:14},{wch:10},{wch:16},{wch:40},{wch:50},{wch:30}];
       const XA=loadX();
-      const NH=["機上緯密(T)","張力(N)","左絞邊","右絞邊","平綜","開口","捲取幅寬(公分)","捲取幅寬(英吋)","其他備註"],NK=["tw","ten","tl","tr","ph","op","cm","inch","other"];
+      const NH=["機上緯密(T)","張力(N)","左絞邊","右絞邊","平綜","開口","後梁水平","後梁高度","停經座水平","停經座高度","捲取幅寬(公分)","捲取幅寬(英吋)","其他備註"],NK=["tw","ten","tl","tr","ph","op","bl","bh","sl","sh","cm","inch","other"];
       const nrows=[["機台","布號","盤頭號"].concat(NH)].concat(MACHINES.map(n=>{const t=Object.assign({},NT0,(XA[n]||{}).note||{}),inf=nInfo(n);return [n,inf.fab,inf.coil].concat(NK.map(k=>t[k]))}));
-      const ws4=XLSX.utils.aoa_to_sheet(nrows);ws4["!cols"]=[{wch:8},{wch:14},{wch:12}].concat(NH.map((t,i)=>({wch:i===8?40:12})));
+      const ws4=XLSX.utils.aoa_to_sheet(nrows);ws4["!cols"]=[{wch:8},{wch:14},{wch:12}].concat(NH.map((t,i)=>({wch:i===12?40:12})));
       const frows=[["機台","布號","盤頭號","完工時間"].concat(NH)].concat(FL.slice().sort((a,b)=>a.at-b.at).map(f=>{const t=Object.assign({},NT0,f.nt||{});return [f.m,f.fab||"",f.no||"",fmtFull(new Date(f.at))].concat(NK.map(k=>t[k]))}));
-      const ws5=XLSX.utils.aoa_to_sheet(frows);ws5["!cols"]=[{wch:8},{wch:14},{wch:12},{wch:20}].concat(NH.map((t,i)=>({wch:i===8?40:12})));
+      const ws5=XLSX.utils.aoa_to_sheet(frows);ws5["!cols"]=[{wch:8},{wch:14},{wch:12},{wch:20}].concat(NH.map((t,i)=>({wch:i===12?40:12})));
       const wb=XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb,ws0,"完工時間總表");
       XLSX.utils.book_append_sheet(wb,ws1,"19台總表");
@@ -737,6 +737,12 @@ function App(){
         h("div",{className:"row"},
           h("div",{style:{flex:1,minWidth:0}},h("label",null,"平綜"),numIn(nt.ph,v=>setNt(p=>Object.assign({},p,{ph:v})))),
           h("div",{style:{flex:1,minWidth:0}},h("label",null,"開口"),numIn(nt.op,v=>setNt(p=>Object.assign({},p,{op:v}))))),
+        h("div",{className:"row"},
+          h("div",{style:{flex:1,minWidth:0}},h("label",null,"後梁水平"),numIn(nt.bl,v=>setNt(p=>Object.assign({},p,{bl:v})))),
+          h("div",{style:{flex:1,minWidth:0}},h("label",null,"後梁高度"),numIn(nt.bh,v=>setNt(p=>Object.assign({},p,{bh:v}))))),
+        h("div",{className:"row"},
+          h("div",{style:{flex:1,minWidth:0}},h("label",null,"停經座水平"),numIn(nt.sl,v=>setNt(p=>Object.assign({},p,{sl:v})))),
+          h("div",{style:{flex:1,minWidth:0}},h("label",null,"停經座高度"),numIn(nt.sh,v=>setNt(p=>Object.assign({},p,{sh:v}))))),
         h("label",null,"捲取幅寬（公分／英吋，輸入其一自動換算）"),
         h("div",{className:"row"},
           h("div",{style:{flex:1}},h("label",{style:{marginTop:0}},"公分"),numIn(nt.cm,v=>setNt(p=>Object.assign({},p,{cm:v,inch:v===""?"":String(Math.round(parseFloat(v)/2.54*100)/100)})))),
