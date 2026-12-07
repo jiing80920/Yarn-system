@@ -703,11 +703,14 @@ function App(){
           if(!man&&!pqC){setPqErr("請選擇盤頭，或選「＋新增盤頭」");return}
           const r=(man||pqC==="__new")?window.parent.schedAdd(pqO,null,pqNo,pqLen,mid,pqFab):window.parent.schedAdd(pqO,pqC,"","",mid);
           if(r){setPqErr(r);return}
-          setPqErr("");setPqC("");setPqNo("");setPqLen("");setPqFab("");setPqTick(x=>x+1)};
+          setPqErr("");setPqC("");setPqNo("");setPqLen("");setPqFab("");setPqTick(x=>x+1);
+          if(fin)setTimeout(()=>{const nx=nextCoil();if(nx)askP("已排入下一張，是否立即開啟生產？\n布號 "+(nx.fab||"—")+"／盤頭 "+nx.no+"（"+(nx.len||"—")+" 碼）",()=>{startNext(nx);setPqOpen(false)})},80)};
         return h("div",{id:"pqBox",style:{marginTop:8,borderTop:"1px dashed var(--line)",paddingTop:8}},
           h("div",{style:{fontWeight:700,color:"var(--ac)"}},"已排程（機台 "+mid+"）"),
           sched.length?sched.map(x=>h("div",{key:x.oid+x.c.u,style:{display:"flex",alignItems:"center",gap:8,margin:"4px 0"}},
             h("span",{style:{flex:1}},x.fab+" ／ 盤頭 "+(x.c.no||"—")+"（"+(x.c.l||"—")+" 碼）"),
+            h("button",{style:{height:36,padding:"0 12px",fontWeight:700},onClick:()=>{const nx={no:x.c.no,fab:x.fab,len:x.c.l,key:x.oid+"|"+x.c.u};
+              if(fin){startNext(nx);setPqOpen(false)}else askP("「"+mid+"」目前尚未完工，開啟新單會清除目前的生產紀錄。\n確定開啟？\n布號 "+(x.fab||"—")+"／盤頭 "+(x.c.no||"—"),()=>{startNext(nx);setPqOpen(false)})}},"開啟"),
             h("button",{className:"danger",style:{height:36,padding:"0 12px"},onClick:()=>{window.parent.schedCancel(x.oid,x.c.u);setPqTick(t=>t+1)}},"取消"))):h("div",{className:"note"},"目前沒有後續排程。"),
           unsch.length>0&&h("div",null,h("label",null,"已建託工單、尚未排機台的盤頭"),
             h("select",{value:"",onChange:e=>{const v=e.target.value;if(!v)return;const x=unsch.find(y=>y.oid+"|"+y.c.u===v);if(x){setPqO(x.oid);setPqC(x.c.u)}}},
