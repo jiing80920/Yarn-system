@@ -350,9 +350,13 @@ function saveX(n,o){try{const a=loadX();a[n]=o;localStorage.setItem(XK,JSON.stri
 function ysState(){try{return JSON.parse(localStorage.getItem("yarn-system-v3")||"null")||{}}catch(e){return {}}}
 const nk=s=>String(s==null?"":s).trim().toUpperCase();
 function coilList(){const s=ysState(),out=[];
-  const push=o=>(o.coils||[]).forEach(c=>{if(c&&nk(c.no))out.push({no:String(c.no).trim(),fab:o.no||"",shr:o.shr==null?"":o.shr,len:c.l||"",m:c.m||"",ok:!!c.ok})});
+  const push=o=>(o.coils||[]).forEach(c=>{if(c&&nk(c.no))out.push({no:String(c.no).trim(),pre:c.pre||"",fab:o.no||"",shr:o.shr==null?"":o.shr,len:c.l||"",m:c.m||"",ok:!!c.ok})});
   (s.orders||[]).forEach(push);if(s.cur)push(s.cur);return out}
-function findCoil(no,mid){const k=nk(no);if(!k)return null;const l=coilList().filter(c=>nk(c.no)===k);return l.find(c=>c.m===mid)||l[0]||null}
+function finKeys(mid){const S=new Set();try{loadLog().filter(x=>x.type==="fin"&&!x.x&&x.m===mid).forEach(x=>S.add(nk(x.no)+"|"+nk(x.fab)))}catch(e){}return S}
+function isFinCoil(c,mid,S){S=S||finKeys(mid);return S.has(nk(c.no)+"|"+nk(c.fab))||S.has(nk(c.no)+"|")}
+function findCoil(no,mid,fab){const k=nk(no);if(!k)return null;let l=coilList().filter(c=>nk(c.no)===k);if(fab){const f=l.filter(c=>nk(c.fab)===nk(fab));if(f.length)l=f}
+  const S=finKeys(mid),nd=l.filter(c=>!isFinCoil(c,mid,S));
+  return nd.find(c=>c.m===mid&&c.ok)||nd.find(c=>c.m===mid)||nd[0]||l.find(c=>c.m===mid)||l[0]||null}
 const NT0={tw:"",ten:"",tl:"",tr:"",ph:"",op:"",bl:"",bh:"",sl:"",sh:"",cm:"",inch:"",other:""};
 function initNote(n){const x=loadX()[n]||{};return Object.assign({},NT0,x.note||{})}
 function initNo(n){const x=loadX()[n]||{};return x.no||(((ysState().mach||{})[n])||{}).coilNo||""}
@@ -476,8 +480,8 @@ function App(){
   };
   const clearRecs=()=>{setRecs([]);setCur("");setErr("");idRef.current=1};
   const calcTotal=(b,s)=>{const B=parseFloat(b),S=parseFloat(s);if(b!==""&&s!==""&&B>0&&S>=0&&S<100)setTotal(String(Math.round(B*(1-S/100))))};
-  const clearAll=()=>{setBeam("");setShrink("");setTotal("");setRpm("");setStrips("");setEff("");setStartStr(toInput(new Date()));setMan(false);clearRecs();setCno("");setFin("");setNt(Object.assign({},NT0));setOpen(false);setBeamOpen(false);setSch(savedSch);setSchOpen(false);setSchMsg("")};
-  const pickCoil=v=>{setCno(v);const c=findCoil(v,mid);if(!c)return;
+  const clearAll=()=>{setBeam("");setShrink("");setTotal("");setRpm("");setStrips("");setEff("");setStartStr(toInput(new Date()));setMan(false);clearRecs();setCno("");setPre("");setFin("");setNt(Object.assign({},NT0));setOpen(false);setBeamOpen(false);setSch(savedSch);setSchOpen(false);setSchMsg("")};
+  const pickCoil=(v,fb)=>{setCno(v);const c=findCoil(v,mid,fb);if(!c)return;setPre(c.pre||"");
     {const lastN=loadLog().filter(x=>x.type==="new"&&x.m===mid&&!x.x).pop();if(!lastN||nk(lastN.no)!==nk(c.no))logAdd({type:"new",m:mid,no:c.no,fab:c.fab,len:c.len,shr:c.shr,at:Date.now()})}const L=parseFloat(c.len);if(!(L>0))return;
     setBeam(String(L));setBeamOpen(true);const S=parseFloat(c.shr);if(c.shr!==""&&!isNaN(S)){setShrink(String(c.shr));calcTotal(String(L),String(c.shr))}};
   const saveEd=()=>{
@@ -495,9 +499,9 @@ function App(){
       if(nx)setTimeout(()=>askP("「"+mid+"」已完工並存檔。\n是否開啟此機台的下一張託工單？\n布號 "+(nx.fab||"—")+"／盤頭 "+nx.no+"（"+(nx.len||"—")+" 碼）\n確定後開始新單的生產紀錄。",()=>startNext(nx)),60);
       else setTimeout(()=>askP("「"+mid+"」已完工並存檔。\n這台機台尚未排定下一組，是否現在排程？\n（可手動新增，或選取已建立、尚未排機台的託工單）",()=>{setPqOpen(true);setPqErr("");setTimeout(()=>{try{const el=document.getElementById("pqBox");if(el)el.scrollIntoView({block:"center"})}catch(e){}},80)}),60)})};
   const askP=(msg,fn)=>{try{if(window.parent&&window.parent!==window&&typeof window.parent.ask==="function"){window.parent.ask(msg,fn);return}}catch(e){}if(window.confirm(msg))fn()};
-  const nextCoil=()=>{const fins=loadLog().filter(x=>x.type==="fin"&&!x.x&&x.m===mid).map(x=>nk(x.no)),L=[];
-    (ysState().orders||[]).forEach(o=>(o.coils||[]).forEach(c=>{if(c&&c.ok&&c.m===mid&&nk(c.no)&&nk(c.no)!==nk(cno)&&fins.indexOf(nk(c.no))<0)L.push({no:c.no,fab:o.no||"",len:c.l,key:o.id+"|"+c.u})}));return L[0]||null};
-  const startNext=nx=>{clearRecs();setFin("");pickCoil(nx.no);setStartStr(toInput(new Date()));setMan(false);
+  const nextCoil=()=>{const S=finKeys(mid),L=[];
+    (ysState().orders||[]).forEach(o=>(o.coils||[]).forEach(c=>{if(c&&c.ok&&c.m===mid&&nk(c.no)&&!(nk(c.no)===nk(cno)&&(!cm||nk(cm.fab)===nk(o.no)))&&!isFinCoil({no:c.no,fab:o.no},mid,S))L.push({no:c.no,fab:o.no||"",len:c.l,key:o.id+"|"+c.u})}));return L[0]||null};
+  const startNext=nx=>{clearRecs();setFin("");setPre("");setInfo("");pickCoil(nx.no,nx.fab);setStartStr(toInput(new Date()));setMan(false);
     try{localStorage.setItem("prodNext",JSON.stringify({m:mid,no:nx.no,key:nx.key,at:Date.now()}))}catch(e){}};
   const cm=cno?findCoil(cno,mid):null,cl=coilList();
   const matchMsg=!cno?null:!cm?{t:"✗ 查無此盤頭號（請先在「一、託工單」的入庫盤頭輸入）",w:1}
@@ -693,10 +697,10 @@ function App(){
       h("button",{className:"wide",onClick:()=>{try{window.parent.openSw(mid)}catch(e){setErr("請到主頁面「機台紀錄」使用換布號")}}},"換布號（同一盤頭）"),
       h("button",{className:"wide",onClick:()=>{setPqOpen(o=>!o);setPqErr("")}},"排程（預排此機台的下一張）"+(pqOpen?" ▲":" ▼")),
       pqOpen&&(()=>{
-        const D=pqData(),fins=loadLog().filter(x=>x.type==="fin"&&!x.x&&x.m===mid).map(x=>nk(x.no));
-        const sched=[];D.forEach(o=>o.coils.forEach(c=>{if(c.ok&&c.m===mid&&fins.indexOf(nk(c.no))<0&&nk(c.no)!==nk(cno))sched.push({oid:o.id,fab:o.no,c:c})}));
+        const D=pqData(),S=finKeys(mid);
+        const sched=[];D.forEach(o=>o.coils.forEach(c=>{if(c.ok&&c.m===mid&&!isFinCoil({no:c.no,fab:o.no},mid,S)&&!(nk(c.no)===nk(cno)&&(!cm||nk(cm.fab)===nk(o.no))))sched.push({oid:o.id,fab:o.no,c:c})}));
         const od=D.find(o=>o.id===pqO);
-        const unsch=[];D.forEach(o=>o.coils.forEach(c=>{if(!c.m&&fins.indexOf(nk(c.no))<0)unsch.push({oid:o.id,fab:o.no,c:c})}));
+        const unsch=[];D.forEach(o=>o.coils.forEach(c=>{if(!c.m&&!isFinCoil({no:c.no,fab:o.no},mid,S))unsch.push({oid:o.id,fab:o.no,c:c})}));
         const okAdd=()=>{
           if(!pqO){setPqErr("請選擇布號，或選「＋手動輸入布號」");return}
           const man=pqO==="__manual";
@@ -1225,9 +1229,9 @@ function orderStatus(){
 }
 let coilOpen=false;
 const DUALM=['3-1','3-2','6-7','6-8'];      // 可雙盤生產（同時兩個盤頭）的機台
-function coilDone(c){
+function coilDone(c,fab){
   try{const k=norm(c.no||'');if(!k)return null;
-    const L=JSON.parse(localStorage.getItem('prodLog')||'[]').filter(x=>x.type==='fin'&&!x.x&&norm(x.no||'')===k&&(!c.m||!x.m||x.m===c.m));
+    const L=JSON.parse(localStorage.getItem('prodLog')||'[]').filter(x=>x.type==='fin'&&!x.x&&norm(x.no||'')===k&&(!c.m||!x.m||x.m===c.m)&&(!fab||!x.fab||norm(x.fab)===norm(fab)));
     return L.length?L[L.length-1]:null}catch(e){return null}
 }
 function subHTML(s){
@@ -1239,7 +1243,7 @@ function subHTML(s){
       '<button class="p" type="button" data-act="addCoil">新增</button><button type="button" data-act="clrCoil">清除</button></div>'+
     '<button class="add" type="button" data-act="toggleCoils" style="margin:8px 0;text-align:left">'+(coilOpen?'▲':'▼')+' 已入庫盤頭記錄（'+s.coils.length+' 筆，已排定 '+s.coils.filter(x=>x.ok).length+' 筆，已完成 '+s.coils.filter(x=>coilDone(x)).length+' 筆）</button>'+
     (!coilOpen?'':s.coils.length?s.coils.map((c,j)=>{const b=A('sub',0,'coils',j);
-      const fd=coilDone(c);
+      const fd=coilDone(c,s.no);
       return '<div class="rw k6">'+inp(b,'d','日期',c.d,{date:1})+inp(b,'no','盤頭號',c.no,{up:1})+inp(b,'l','盤頭長度 (碼)',c.l,{n:1})+machSel(b,'m','預排機台號',c.m)+chk(b,'ok','排定',c.ok,!c.m)+xbtn('rmCoil','data-j="'+j+'"')+'</div>'+
         '<div class="eq">'+inp(b,'pre','已生產過數量 (碼)（沒有就留空）',c.pre,{n:1})+(DUALM.includes(c.m)?chk(b,'dual','雙盤生產',c.dual,false):'')+'</div>'+
         (fd?'<div class="coildone">✓ 完成　'+esc(fd.m||'')+' 機台　'+fmtD(Link.isoD(fd.at))+(fd.qty!=null?'　已生產 '+fmt(num(fd.qty))+' 碼':'')+'</div>':'')}).join(''):'<div class="empty">尚無入庫盤頭記錄</div>')+
@@ -1358,7 +1362,7 @@ function schedCancel(oid,u){
 function scheduledFor(id){
   const L=[];
   st.orders.forEach(o=>o.coils.forEach(c=>{
-    if(c.m===id&&c.ok&&!coilDone(c))L.push({key:o.id+'|'+c.u,o,c,text:(o.no||'（未填布號）')+(c.no?' ／ 盤頭 '+c.no:'')+'（'+fmt(num(c.l))+' 碼）'+(c.dual?'（雙盤）':'')});
+    if(c.m===id&&c.ok&&!coilDone(c,o.no))L.push({key:o.id+'|'+c.u,o,c,text:(o.no||'（未填布號）')+(c.no?' ／ 盤頭 '+c.no:'')+'（'+fmt(num(c.l))+' 碼）'+(c.dual?'（雙盤）':'')});
   }));
   return L;
 }
