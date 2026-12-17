@@ -724,7 +724,7 @@ function App(){
           pqO==="__manual"&&h("div",null,h("label",null,"布號"),txIn(pqFab,v=>setPqFab(v.toUpperCase()))),
           od&&h("label",null,"盤頭"),
           od&&h("select",{value:pqC,onChange:e=>setPqC(e.target.value)},h("option",{value:""},"— 選擇盤頭 —"),
-            od.coils.filter(c=>fins.indexOf(nk(c.no))<0).map(c=>h("option",{key:c.u,value:c.u},(c.no||"（未填盤頭號）")+"（"+(c.l||"—")+" 碼）"+(c.ok&&c.m?" 已排 "+c.m:""))),
+            od.coils.filter(c=>!isFinCoil({no:c.no,fab:od.no},mid,S)).map(c=>h("option",{key:c.u,value:c.u},(c.no||"（未填盤頭號）")+"（"+(c.l||"—")+" 碼）"+(c.ok&&c.m?" 已排 "+c.m:""))),
             h("option",{value:"__new"},"＋新增盤頭")),
           (pqC==="__new"||pqO==="__manual")&&h("div",null,h("label",null,"新盤頭號"),txIn(pqNo,v=>setPqNo(v.toUpperCase())),h("label",null,"盤頭長 (碼)（可留空）"),numIn(pqLen,setPqLen)),
           pqErr&&h("div",{className:"note",style:{color:"var(--wn)"}},pqErr),
